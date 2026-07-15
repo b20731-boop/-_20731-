@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>타이쿤 펫 뽑기 시뮬레이터</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Pretendard', -apple-system, system-ui, sans-serif;
+        }
+
+        body {
+            background-color: #f0f3f8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* 메인 앱 컨테이너 */
+        #app-container {
+            width: 100%;
+            max-width: 480px;
+            height: 100vh;
+            max-height: 850px;
+            background: #ffffff;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border-radius: 16px;
+        }
+
+        /* 헤더 영역 */
+        header {
+            padding: 20px;
+            background: #fff;
+            border-bottom: 1px solid #eef2f6;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .logo {
+            font-size: 20px;
+            font-weight: 800;
+            color: #4f46e5;
+        }
+
+        .coin-box {
+            display: flex;
+            align-items: center;
+            background: #fffbeb;
+            border: 2px solid #fcd34d;
+            padding: 6px 14px;
+            border-radius: 50px;
+            font-weight: 700;
+            color: #b45309;
+        }
+
+        .btn-plus {
+            background: #f59e0b;
+            color: white;
+            border: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            margin-left: 8px;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 화면 세션 공통 */
+        .view {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            overflow-y: auto;
+        }
+
+        /* 1. 홈 화면 (뽑기 메인) */
+        #home-view {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(180deg, #fff 0%, #f4f6fc 100%);
+        }
+
+        .main-banner {
+            text-align: center;
+            margin-top: 40px;
+        }
+        .main-banner .emoji {
+            font-size: 80px;
+            animation: bounce 2s infinite;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .main-banner h1 {
+            font-size: 26px;
+            margin-top: 15px;
+            font-weight: 800;
+            color: #1e1b4b;
+        }
+        .main-banner p {
+            font-size: 14px;
+            color: #6b7280;
+            margin-top: 5px;
+        }
+
+        .menu-buttons {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .btn-primary {
+            background: #4f46e5;
+            color: white;
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+        }
+        .btn-secondary {
+            background: #10b981;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+        }
+        .btn-primary:disabled {
+            background: #9ca3af;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .sub-menu-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+        .btn-outline {
+            background: white;
+            border: 1px solid #e2e8f0;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #4b5563;
+            cursor: pointer;
+        }
+
+        /* 2. 뽑기 연출 화면 (전체 화면 덮음) */
+        #gacha-view {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #0b0f19;
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+            padding: 20px;
+            color: white;
+        }
+
+        .gacha-header {
+            display: flex;
+            justify-content: flex-end;
+            padding: 10px 0;
+        }
+        .btn-skip {
+            background: rgba(255,255,255,0.15);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 6px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .gacha-body {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-content: center;
+        }
+
+        /* 상자 카드 애니메이션 */
+        .gacha-card-wrapper {
+            width: 100px;
+            height: 130px;
+            perspective: 1000px;
+        }
+        .gacha-card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+        }
+        .gacha-card.flipped {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 8px;
+            text-align: center;
+        }
+        .card-front {
+            background: radial-gradient(circle, #242b3d 0%, #111622 100%);
+            border: 2px solid #3b82f6;
+        }
+        .card-front .box-icon {
+            font-size: 40px;
+        }
+        .card-front .click-info {
+            font-size: 10px;
+            color: #60a5fa;
+            margin-top: 8px;
+        }
+        .card-back {
+            background: #1f2937;
+            transform: rotateY(180deg);
+            border: 2px solid #fff;
+        }
+
+        .pet-emoji { font-size: 36px; margin-bottom: 6px; }
+        .pet-name { font-size: 12px; font-weight: 700; color: #fff; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; }
+        .grade-badge {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 800;
+        }
+
+        /* 등급별 유니크 색상 기준 */
+        .grade-legendary { border-color: #d946ef !important; background: radial-gradient(circle, #2e1065 0%, #0f052d 100%); color: #f472b6; text-shadow: 0 0 8px #d946ef; }
+        .grade-epic { border-color: #ef4444 !important; background: radial-gradient(circle, #450a0a 0%, #180202 100%); color: #f87171; }
+        .grade-rare { border-color: #3b82f6 !important; background: radial-gradient(circle, #1e3a8a 0%, #030712 100%); color: #60a5fa; }
+        .grade-uncommon { border-color: #10b981 !important; background: radial-gradient(circle, #064e3b 0%, #022c22 100%); color: #34d399; }
+        .grade-common { border-color: #6b7280 !important; background: radial-gradient(circle, #374151 0%, #111827 100%); color: #d1d5db; }
+
+        .bg-legendary { background: #d946ef; color: white; }
+        .bg-epic { background: #ef4444; color: white; }
+        .bg-rare { background: #3b82f6; color: white; }
+        .bg-uncommon { background: #10b981; color: white; }
+        .bg-common { background: #6b7280; color: white; }
+
+        .gacha-footer {
+            padding: 15px 0;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* 팝업 모달 공통 */
+        .modal-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            z-index: 200;
+            display: none;
+            justify-content: center;
+            align-items: flex-end;
+        }
+        .modal-window {
+            width: 100%;
+            background: white;
+            border-top-left-radius: 20px;
+            border-top-right-radius: 20px;
+            max-height: 80%;
+            display: flex;
+            flex-direction: column;
+            animation: slideUp 0.3s ease-out;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+        .modal-header {
+            padding: 20px;
+            border-bottom: 1px solid #eef2f6;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .btn-close-modal {
+            background: none; border: none; font-size: 20px; color: #9ca3af; cursor: pointer;
+        }
+        .modal-body {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        /* 럭키 스핀 모달 전용 */
+        .spin-container {
+            text-align: center;
+        }
+        .spin-slots {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .slot-box {
+            width: 70px;
+            height: 90px;
+            background: #1e2937;
+            border-radius: 12px;
+            border: 3px solid #374151;
+            font-size: 48px;
+            font-weight: 900;
+            color: #fcd34d;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .spin-hint {
+            font-size: 13px;
+            color: #6b7280;
+            line-height: 1.5;
+            margin-bottom: 20px;
+            background: #f8fafc;
+            padding: 10px;
+            border-radius: 8px;
+        }
+        /* 스핀 기록 통계 보드 */
+        .spin-stats {
+            display: flex;
+            justify-content: space-around;
+            background: #f1f5f9;
+            padding: 8px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #475569;
+        }
+
+        /* 가치표/확률 테이블 */
+        .rate-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .rate-table th, .rate-table td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #eef2f6;
+            font-size: 13px;
+        }
+        .rate-table th { background: #f8fafc; color: #6b7280; }
+        .pet-list-inline { font-size: 12px; color: #4b5563; margin-top: 4px; }
+
+        /* 도감 스타일 */
+        .dict-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+        .dict-item {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px 8px;
+            text-align: center;
+            position: relative;
+            filter: grayscale(100%);
+            opacity: 0.5;
+        }
+        .dict-item.unlocked {
+            filter: grayscale(0);
+            opacity: 1;
+            background: #fff;
+        }
+        .dict-item .dict-emoji { font-size: 32px; margin-bottom: 6px; }
+        .dict-item .dict-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+        .dict-item .dict-badge { font-size: 9px; padding: 1px 4px; border-radius: 3px; color: white; display: inline-block; }
+        .dict-count {
+            position: absolute; top: 4px; right: 6px; font-size: 10px; font-weight: 700; color: #4f46e5; background: #eeebff; padding: 1px 4px; border-radius: 10px;
+        }
+        /* 도감 뽑기 횟수 전용 헤더 */
+        .dict-info-bar {
+            background: #eeebff;
+            color: #4f46e5;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 14px;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <!-- 상단 헤더 (코인 정보 + 스핀 진입) -->
+    <header>
+        <div class="logo">✨ 펫 타이쿤</div>
+        <div class="coin-box">
+            <span>⭐ <span id="coin-amount">500</span></span>
+            <button class="btn-plus" onclick="openModal('spin-modal')">+</button>
+        </div>
+    </header>
+
+    <!-- 메인 홈 화면 (가챠 중심) -->
+    <div id="home-view" class="view">
+        <div class="main-banner">
+            <div class="emoji">🎁</div>
+            <h1>신비한 펫 뽑기</h1>
+            <p>귀여운 펫들을 수집하고 도감을 완성하세요!</p>
+        </div>
+
+        <div>
+            <div class="sub-menu-grid">
+                <button class="btn-outline" onclick="openModal('dict-modal')">📘 도감 보기</button>
+                <button class="btn-outline" onclick="openModal('rate-modal')">📊 확률/가치표</button>
+            </div>
+
+            <div class="menu-buttons">
+                <button class="btn-primary" id="btn-draw-1" onclick="startGacha(1)">1회 뽑기 (⭐ 10)</button>
+                <button class="btn-primary btn-secondary" id="btn-draw-10" onclick="startGacha(10)">10회 뽑기 (⭐ 100)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 뽑기 연출 전용 전체 화면 -->
+    <div id="gacha-view">
+        <div class="gacha-header">
+            <button class="btn-skip" id="btn-skip" onclick="skipGacha()">⚡ 스킵하기</button>
+        </div>
+        <div class="gacha-body" id="gacha-body"></div>
+        <div class="gacha-footer">
+            <button class="btn-primary" id="btn-confirm-home" onclick="backToHome()" style="display:none; min-width: 160px; padding: 12px;">확인 (홈으로)</button>
+        </div>
+    </div>
+
+    <!-- 팝업창 1: 럭키 스핀 모달 (+버튼 연동) -->
+    <div class="modal-overlay" id="spin-modal">
+        <div class="modal-window">
+            <div class="modal-header">
+                <h3>🎰 럭키 스핀</h3>
+                <button class="btn-close-modal" onclick="closeModal('spin-modal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="spin-container">
+                    <div class="spin-hint">
+                        비용: <strong>한판당 5원</strong><br>
+                        ✨ <strong>2칸 일치:</strong> 소지액 <strong>2배</strong> 증폭!<br>
+                        🎯 <strong>3칸 일치:</strong> 소지액 <strong>10배</strong> 증폭!<br>
+                        🔥 <strong>7 7 7 일치:</strong> 소지액 <strong>100배</strong> 대박 증폭!
+                    </div>
+                    <!-- 스핀 횟수 및 당첨 횟수 기록판 -->
+                    <div class="spin-stats">
+                        <span>🌀 총 스핀: <span id="spin-count-display">0</span>회</span>
+                        <span>🏆 당첨: <span id="spin-win-display">0</span>회</span>
+                    </div>
+                    <div class="spin-slots">
+                        <div class="slot-box" id="slot-0">0</div>
+                        <div class="slot-box" id="slot-1">0</div>
+                        <div class="slot-box" id="slot-2">0</div>
+                    </div>
+                    <button class="btn-primary" id="btn-spin-run" onclick="runSpin()" style="width:100%; background:#f59e0b;">스핀 돌리기 (⭐ 5)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 팝업창 2: 확률 및 펫 가치표 모달 -->
+    <div class="modal-overlay" id="rate-modal">
+        <div class="modal-window">
+            <div class="modal-header">
+                <h3>📊 펫 등급 및 확률 가치표</h3>
+                <button class="btn-close-modal" onclick="closeModal('rate-modal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <table class="rate-table">
+                    <thead>
+                        <tr>
+                            <th>등급</th>
+                            <th>확률</th>
+                            <th>소속 펫</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rate-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 팝업창 3: 펫 도감 모달 -->
+    <div class="modal-overlay" id="dict-modal">
+        <div class="modal-window">
+            <div class="modal-header">
+                <h3>📘 펫 수집 도감</h3>
+                <button class="btn-close-modal" onclick="closeModal('dict-modal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <!-- 총 펫 뽑기 횟수 표시바 -->
+                <div class="dict-info-bar" id="dict-gacha-count">✨ 총 펫 뽑기 횟수: 0회</div>
+                <div class="dict-grid" id="dict-grid"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 펫 데이터 정의 (총 22마리 배치)
+    const PET_DATA = [
+        { id: 1, name: "드래곤", emoji: "🐉", grade: "legendary" },
+        { id: 2, name: "피닉스", emoji: "🐦", grade: "legendary" },
+        { id: 3, name: "구미호", emoji: "🦊", grade: "epic" },
+        { id: 4, name: "유니콘", emoji: "🦄", grade: "epic" },
+        { id: 5, name: "페가수스", emoji: "🐎", grade: "epic" },
+        { id: 6, name: "시바견", emoji: "🐕", grade: "rare" },
+        { id: 7, name: "샴고양이", emoji: "🐈", grade: "rare" },
+        { id: 8, name: "판다", emoji: "🐼", grade: "rare" },
+        { id: 9, name: "사막여우", emoji: "🦊", grade: "rare" },
+        { id: 10, name: "웰시코기", emoji: "🐶", grade: "uncommon" },
+        { id: 11, name: "러시안블루", emoji: "🐱", grade: "uncommon" },
+        { id: 12, name: "아기토끼", emoji: "🐰", grade: "uncommon" },
+        { id: 13, name: "다람쥐", emoji: "🐿️", grade: "uncommon" },
+        { id: 14, name: "고슴도치", emoji: "🦔", grade: "uncommon" },
+        { id: 15, name: "앵무새", emoji: "🦜", grade: "uncommon" },
+        { id: 16, name: "시골댕댕이", emoji: "🐶", grade: "common" },
+        { id: 17, name: "길냥이", emoji: "🐱", grade: "common" },
+        { id: 18, name: "아기병아리", emoji: "🐥", grade: "common" },
+        { id: 19, name: "햄스터", emoji: "🐹", grade: "common" },
+        { id: 20, name: "금붕어", emoji: "🐟", grade: "common" },
+        { id: 21, name: "거북이", emoji: "🐢", grade: "common" },
+        { id: 22, name: "달팽이", emoji: "🐌", grade: "common" }
+    ];
+
+    const GRADE_INFO = {
+        legendary: { rate: 1.25, label: "전설", colorClass: "bg-legendary" },
+        epic: { rate: 5.0, label: "영웅", colorClass: "bg-epic" },
+        rare: { rate: 15.0, label: "희귀", colorClass: "bg-rare" },
+        uncommon: { rate: 30.0, label: "고급", colorClass: "bg-uncommon" },
+        common: { rate: 48.75, label: "일반", colorClass: "bg-common" }
+    };
+
+    let userCoins = 1000; // 기본 주화 1,000
+    let inventory = {}; 
+    let currentGachaResults = []; 
+    let openedCardCount = 0;
+    let isSpinning = false;
+
+    // --- 통계 및 기록용 변수 추가 ---
+    let totalGachaCount = 0; // 총 펫 뽑기 횟수
+    let totalSpinCount = 0;  // 총 스핀 횟수
+    let totalSpinWinCount = 0; // 스핀 당첨 횟수
+
+    window.onload = function() {
+        updateCoinDisplay();
+        buildRateTable();
+        buildDictionary();
+    };
+
+    function updateCoinDisplay() {
+        document.getElementById('coin-amount').innerText = userCoins.toLocaleString();
+        document.getElementById('btn-draw-1').disabled = (userCoins < 10);
+        document.getElementById('btn-draw-10').disabled = (userCoins < 100);
+    }
+
+    function openModal(id) {
+        if(id === 'dict-modal') buildDictionary();
+        document.getElementById(id).style.display = 'flex';
+    }
+    function closeModal(id) {
+        document.getElementById(id).style.display = 'none';
+    }
+
+    // 럭키 스핀 시스템
+    function runSpin() {
+        if (isSpinning) return;
+        if (userCoins < 5) {
+            alert("주화가 부족합니다!");
+            return;
+        }
+
+        userCoins -= 5;
+        totalSpinCount++; // 총 스핀 횟수 증가
+        document.getElementById('spin-count-display').innerText = totalSpinCount; // 화면 업데이트
+
+        updateCoinDisplay();
+        isSpinning = true;
+        document.getElementById('btn-spin-run').disabled = true;
+
+        const slots = [document.getElementById('slot-0'), document.getElementById('slot-1'), document.getElementById('slot-2')];
+        let counter = 0;
+        
+        const interval = setInterval(() => {
+            slots.forEach(slot => slot.innerText = Math.floor(Math.random() * 10));
+            counter++;
+            if(counter > 12) {
+                clearInterval(interval);
+                const res = [Math.floor(Math.random() * 10), Math.floor(Math.random() * 10), Math.floor(Math.random() * 10)];
+                slots[0].innerText = res[0];
+                slots[1].innerText = res[1];
+                slots[2].innerText = res[2];
+
+                setTimeout(() => {
+                    if (res[0] === 7 && res[1] === 7 && res[2] === 7) {
+                        userCoins *= 100;
+                        totalSpinWinCount++; // 당첨 성공 누적
+                        alert(`🔥 대잭팟! 777 일치로 가진 돈이 100배가 되었습니다!`);
+                    } else if (res[0] === res[1] && res[1] === res[2]) {
+                        userCoins *= 10;
+                        totalSpinWinCount++; // 당첨 성공 누적
+                        alert(`🎁 축하합니다! 3칸 일치로 가진 돈이 10배가 되었습니다!`);
+                    } else if (res[0] === res[1] || res[1] === res[2] || res[0] === res[2]) {
+                        userCoins *= 2;
+                        totalSpinWinCount++; // 당첨 성공 누적
+                        alert(`✨ 축하합니다! 2칸 일치로 가진 돈이 2배가 되었습니다!`);
+                    } else {
+                        alert("꽝입니다! 다음 기회를 노려보세요.");
+                    }
+                    isSpinning = false;
+                    document.getElementById('btn-spin-run').disabled = false;
+                    document.getElementById('spin-win-display').innerText = totalSpinWinCount; // 화면 업데이트
+                    updateCoinDisplay();
+                }, 200);
+            }
+        }, 80);
+    }
+
+    // 가챠 확률 굴리기
+    function getRandomPet() {
+        const rand = Math.random() * 100;
+        let accum = 0;
+        let selectedGrade = 'common';
+
+        for (const [grade, info] of Object.entries(GRADE_INFO)) {
+            accum += info.rate;
+            if (rand < accum) {
+                selectedGrade = grade;
+                break;
+            }
+        }
+        const pool = PET_DATA.filter(p => p.grade === selectedGrade);
+        return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function startGacha(amount) {
+        const cost = amount === 1 ? 10 : 100;
+        if (userCoins < cost) return;
+
+        userCoins -= cost;
+        totalGachaCount += amount; // 뽑은 횟수 누적 추가
+        updateCoinDisplay();
+
+        currentGachaResults = Array.from({length: amount}, getRandomPet);
+        openedCardCount = 0;
+        
+        document.getElementById('btn-skip').style.display = amount > 1 ? 'block' : 'none';
+        document.getElementById('btn-confirm-home').style.display = 'none';
+        
+        const body = document.getElementById('gacha-body');
+        body.innerHTML = '';
+
+        currentGachaResults.forEach((pet, index) => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'gacha-card-wrapper';
+            wrapper.innerHTML = `
+                <div class="gacha-card" id="card-${index}" onclick="flipCard(${index})">
+                    <div class="card-front">
+                        <div class="box-icon">🎁</div>
+                        <div class="click-info">터치하여 오픈</div>
+                    </div>
+                    <div class="card-back grade-${pet.grade}">
+                        <div class="pet-emoji">${pet.emoji}</div>
+                        <div class="pet-name">${pet.name}</div>
+                        <span class="grade-badge ${GRADE_INFO[pet.grade].colorClass}">${GRADE_INFO[pet.grade].label}</span>
+                    </div>
+                </div>
+            `;
+            body.appendChild(wrapper);
+        });
+
+        document.getElementById('gacha-view').style.display = 'flex';
+    }
+
+    function flipCard(index) {
+        const card = document.getElementById(`card-${index}`);
+        if (!card.classList.contains('flipped')) {
+            card.classList.add('flipped');
+            openedCardCount++;
+            checkGachaCompletion();
+        }
+    }
+
+    function skipGacha() {
+        currentGachaResults.forEach((_, index) => {
+            const card = document.getElementById(`card-${index}`);
+            if (!card.classList.contains('flipped')) {
+                card.classList.add('flipped');
+                openedCardCount++;
+            }
+        });
+        checkGachaCompletion();
+    }
+
+    function checkGachaCompletion() {
+        if (openedCardCount >= currentGachaResults.length) {
+            document.getElementById('btn-skip').style.display = 'none';
+            document.getElementById('btn-confirm-home').style.display = 'block';
+        }
+    }
+
+    function backToHome() {
+        currentGachaResults.forEach(pet => {
+            inventory[pet.id] = (inventory[pet.id] || 0) + 1;
+        });
+        currentGachaResults = [];
+        document.getElementById('gacha-view').style.display = 'none';
+        updateCoinDisplay();
+    }
+
+    function buildRateTable() {
+        const tbody = document.getElementById('rate-table-body');
+        tbody.innerHTML = '';
+        ['legendary', 'epic', 'rare', 'uncommon', 'common'].forEach(gKey => {
+            const info = GRADE_INFO[gKey];
+            const names = PET_DATA.filter(p => p.grade === gKey).map(p => `${p.emoji}${p.name}`).join(', ');
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><span class="grade-badge ${info.colorClass}">${info.label}</span></td>
+                <td><strong>${info.rate}%</strong></td>
+                <td><div class="pet-list-inline">${names}</div></td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function buildDictionary() {
+        // 도감 오픈 시 누적 가챠 횟수 최신화
+        document.getElementById('dict-gacha-count').innerText = `✨ 총 펫 뽑기 횟수: ${totalGachaCount}회`;
+
+        const grid = document.getElementById('dict-grid');
+        grid.innerHTML = '';
+        PET_DATA.forEach(pet => {
+            const isUnlocked = inventory[pet.id] > 0;
+            const countBadge = isUnlocked ? `<span class="dict-count">${inventory[pet.id]}</span>` : '';
+            const item = document.createElement('div');
+            item.className = `dict-item ${isUnlocked ? 'unlocked' : ''}`;
+            item.innerHTML = `
+                ${countBadge}
+                <div class="dict-emoji">${pet.emoji}</div>
+                <div class="dict-name">${pet.name}</div>
+                <span class="dict-badge ${GRADE_INFO[pet.grade].colorClass}">${GRADE_INFO[pet.grade].label}</span>
+            `;
+            grid.appendChild(item);
+        });
+    }
+</script>
+</body>
+</html>
